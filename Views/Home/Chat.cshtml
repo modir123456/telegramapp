@@ -1,0 +1,245 @@
+@model ChatViewModel
+@{
+    ViewData["Title"] = "چت و تحلیل اخبار";
+}
+
+<div class="row">
+    <!-- Channel Selection Panel -->
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5>کانال‌های تلگرام</h5>
+            </div>
+            <div class="card-body">
+                <div class="mb-3">
+                    <label class="form-label">تعداد پیام‌ها:</label>
+                    <input type="number" id="messageCount" class="form-control" value="@Model.MessageCount" min="1" max="100" />
+                </div>
+                
+                <div class="mb-3">
+                    <label class="form-label">زمینه مورد نظر:</label>
+                    <input type="text" id="userContext" class="form-control" placeholder="مثال: اخبار اقتصادی" />
+                </div>
+                
+                <div class="mb-3">
+                    <button type="button" id="selectAll" class="btn btn-sm btn-outline-primary">انتخاب همه</button>
+                    <button type="button" id="deselectAll" class="btn btn-sm btn-outline-secondary">حذف انتخاب</button>
+                </div>
+                
+                <div class="channels-list" style="max-height: 400px; overflow-y: auto;">
+                    @foreach (var channel in Model.Channels)
+                    {
+                        <div class="form-check">
+                            <input class="form-check-input channel-checkbox" type="checkbox" 
+                                   value="@channel.Id" id="channel_@channel.Id" />
+                            <label class="form-check-label" for="channel_@channel.Id">
+                                <strong>@channel.Title</strong>
+                                @if (!string.IsNullOrEmpty(channel.Username))
+                                {
+                                    <small class="text-muted">(@channel.Username)</small>
+                                }
+                                <br />
+                                <small class="text-muted">@channel.MemberCount عضو</small>
+                            </label>
+                        </div>
+                    }
+                </div>
+                
+                <div class="mt-3">
+                    <button type="button" id="getMessages" class="btn btn-primary w-100">
+                        دریافت و تحلیل پیام‌ها
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Chat and Messages Panel -->
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5>چت با هوش مصنوعی</h5>
+            </div>
+            <div class="card-body">
+                <!-- Chat Messages -->
+                <div id="chatMessages" class="chat-messages" style="height: 300px; overflow-y: auto; border: 1px solid #ddd; padding: 10px; margin-bottom: 15px;">
+                    <div class="text-center text-muted">
+                        <p>پیام‌های چت اینجا نمایش داده می‌شود</p>
+                    </div>
+                </div>
+                
+                <!-- Chat Input -->
+                <div class="input-group">
+                    <input type="text" id="chatInput" class="form-control" placeholder="پیام خود را بنویسید..." />
+                    <button class="btn btn-primary" type="button" id="sendMessage">ارسال</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Analyzed Messages -->
+        <div class="card mt-3">
+            <div class="card-header">
+                <h5>پیام‌های تحلیل شده</h5>
+            </div>
+            <div class="card-body">
+                <div id="analyzedMessages">
+                    <div class="text-center text-muted">
+                        <p>پیام‌های تحلیل شده اینجا نمایش داده می‌شود</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="~/lib/microsoft-signalr/signalr.min.js"></script>
+    <script>
+        let connection = new signalR.HubConnectionBuilder()
+            .withUrl("/chatHub")
+            .build();
+        
+        connection.start().catch(err => console.error(err));
+        
+        // Channel selection
+        $('#selectAll').click(function() {
+            $('.channel-checkbox').prop('checked', true);
+        });
+        
+        $('#deselectAll').click(function() {
+            $('.channel-checkbox').prop('checked', false);
+        });
+        
+        // Get messages
+        $('#getMessages').click(function() {
+            const selectedChannels = $('.channel-checkbox:checked').map(function() {
+                return parseInt($(this).val());
+            }).get();
+            
+            const messageCount = parseInt($('#messageCount').val());
+            const userContext = $('#userContext').val();
+            
+            if (selectedChannels.length === 0) {
+                alert('لطفاً حداقل یک کانال انتخاب کنید');
+                return;
+            }
+            
+            $('#getMessages').prop('disabled', true).text('در حال پردازش...');
+            
+            $.ajax({
+                url: '/api/chat/getMessages',
+                method: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify({
+                    channelIds: selectedChannels,
+                    messageCount: messageCount,
+                    userContext: userContext
+                }),
+                success: function(response) {
+                    if (response.success) {
+                        displayAnalyzedMessages(response.messages);
+                        addChatMessage('System', `${response.count} پیام دریافت و تحلیل شد`, false);
+                    } else {
+                        alert('خطا در دریافت پیام‌ها: ' + response.error);
+                    }
+                },
+                error: function() {
+                    alert('خطا در ارتباط با سرور');
+                },
+                complete: function() {
+                    $('#getMessages').prop('disabled', false).text('دریافت و تحلیل پیام‌ها');
+                }
+            });
+        });
+        
+        // Send chat message
+        $('#sendMessage').click(sendChatMessage);
+        $('#chatInput').keypress(function(e) {
+            if (e.which === 13) {
+                sendChatMessage();
+            }
+        });
+        
+        function sendChatMessage() {
+            const message = $('#chatInput').val().trim();
+            if (!message) return;
+            
+            addChatMessage('شما', message, true);
+            $('#chatInput').val('');
+            
+            $.ajax({
+                url: '/api/chat/chat',
+                method: 'POST',
+                contentType: 'application/json',
+                data: JSON.stringify({
+                    userInput: message,
+                    context: []
+                }),
+                success: function(response) {
+                    if (response.success) {
+                        addChatMessage('هوش مصنوعی', response.response, false);
+                    } else {
+                        addChatMessage('System', 'خطا در پردازش پیام', false);
+                    }
+                },
+                error: function() {
+                    addChatMessage('System', 'خطا در ارتباط با سرور', false);
+                }
+            });
+        }
+        
+        function addChatMessage(sender, content, isUser) {
+            const messageHtml = `
+                <div class="mb-2 ${isUser ? 'text-end' : 'text-start'}">
+                    <small class="text-muted">${sender}</small>
+                    <div class="d-inline-block p-2 rounded ${isUser ? 'bg-primary text-white' : 'bg-light'}">
+                        ${content}
+                    </div>
+                </div>
+            `;
+            
+            $('#chatMessages').append(messageHtml);
+            $('#chatMessages').scrollTop($('#chatMessages')[0].scrollHeight);
+        }
+        
+        function displayAnalyzedMessages(messages) {
+            if (messages.length === 0) {
+                $('#analyzedMessages').html('<div class="text-center text-muted"><p>پیامی یافت نشد</p></div>');
+                return;
+            }
+            
+            let html = '';
+            messages.forEach(function(message) {
+                html += `
+                    <div class="card mb-3">
+                        <div class="card-header">
+                            <strong>${message.channelTitle}</strong>
+                            <small class="text-muted float-start">${new Date(message.date).toLocaleString('fa-IR')}</small>
+                        </div>
+                        <div class="card-body">
+                            <p><strong>متن:</strong> ${message.text}</p>
+                            <p><strong>خلاصه:</strong> ${message.summary}</p>
+                            <p><strong>تحلیل:</strong> ${message.analysis}</p>
+                            <span class="badge bg-info">${message.topic}</span>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            $('#analyzedMessages').html(html);
+        }
+        
+        // SignalR connection events
+        connection.on("ReceiveMessage", function(sender, content, timestamp, isUser) {
+            addChatMessage(sender, content, isUser);
+        });
+        
+        connection.on("Connected", function(message) {
+            addChatMessage('System', message, false);
+        });
+        
+        connection.on("Error", function(message) {
+            addChatMessage('System', message, false);
+        });
+    </script>
+}

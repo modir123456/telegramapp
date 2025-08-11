@@ -1,0 +1,72 @@
+@model LoginViewModel
+@{
+    ViewData["Title"] = "ورود";
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h3 class="text-center">ورود به تحلیلگر اخبار تلگرام</h3>
+            </div>
+            <div class="card-body">
+                @if (!string.IsNullOrEmpty(Model.ErrorMessage))
+                {
+                    <div class="alert alert-danger" role="alert">
+                        @Model.ErrorMessage
+                    </div>
+                }
+
+                @if (!Model.IsCodeSent)
+                {
+                    <form asp-action="SendCode" method="post">
+                        <div class="mb-3">
+                            <label asp-for="PhoneNumber" class="form-label">شماره تلفن</label>
+                            <input asp-for="PhoneNumber" class="form-control" placeholder="مثال: +989123456789" />
+                            <span asp-validation-for="PhoneNumber" class="text-danger"></span>
+                        </div>
+                        <div class="d-grid">
+                            <button type="submit" class="btn btn-primary">ارسال کد تایید</button>
+                        </div>
+                    </form>
+                }
+                else
+                {
+                    <form asp-action="VerifyCode" method="post">
+                        <input asp-for="PhoneNumber" type="hidden" />
+                        <input asp-for="IsCodeSent" type="hidden" />
+                        
+                        <div class="mb-3">
+                            <label asp-for="VerificationCode" class="form-label">کد تایید</label>
+                            <input asp-for="VerificationCode" class="form-control" placeholder="کد 5 رقمی" maxlength="5" />
+                            <span asp-validation-for="VerificationCode" class="text-danger"></span>
+                            <div class="form-text">کد تایید به شماره @Model.PhoneNumber ارسال شد</div>
+                        </div>
+                        
+                        <div class="d-grid gap-2">
+                            <button type="submit" class="btn btn-success">تایید و ورود</button>
+                            <a asp-action="Index" class="btn btn-secondary">تغییر شماره تلفن</a>
+                        </div>
+                    </form>
+                }
+            </div>
+        </div>
+        
+        <div class="mt-3 text-center">
+            <small class="text-muted">
+                برای استفاده از این سرویس، ابتدا باید در <a href="https://my.telegram.org" target="_blank">my.telegram.org</a> ثبت نام کنید
+            </small>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        // Auto-focus on verification code input
+        $(document).ready(function() {
+            if (@Model.IsCodeSent.ToString().ToLower()) {
+                $('#VerificationCode').focus();
+            }
+        });
+    </script>
+}
