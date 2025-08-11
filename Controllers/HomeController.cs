@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
-using TelegramNewsAnalyzer.Models;
 using TelegramNewsAnalyzer.Services;
+using TelegramNewsAnalyzer.Models;
 using Microsoft.AspNetCore.Http;
 
 namespace TelegramNewsAnalyzer.Controllers

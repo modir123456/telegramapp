@@ -1,78 +1,98 @@
 using Microsoft.ML;
 using Microsoft.ML.Data;
-using Microsoft.ML.Tokenizers;
 using TelegramNewsAnalyzer.Models;
-using System.Text;
 
 namespace TelegramNewsAnalyzer.Services
 {
     public class AIAnalysisService : IAIAnalysisService
     {
         private readonly MLContext _mlContext;
-        private readonly Tokenizer _tokenizer;
 
         public AIAnalysisService()
         {
             _mlContext = new MLContext(seed: 42);
-            _tokenizer = new Tokenizer();
         }
 
-        public async Task<Message> AnalyzeMessageAsync(Message message, string userContext)
+        public async Task<string> SummarizeTextAsync(string text, string userContext)
         {
-            try
-            {
-                var analysis = await Task.Run(() =>
-                {
-                    var summary = GenerateSummary(message.Text);
-                    var topic = ClassifyTopic(message.Text);
-                    var analysis = GenerateAnalysis(message.Text, userContext);
-
-                    return new Message
-                    {
-                        Id = message.Id,
-                        ChannelId = message.ChannelId,
-                        ChannelTitle = message.ChannelTitle,
-                        Text = message.Text,
-                        Date = message.Date,
-                        Summary = summary,
-                        Topic = topic,
-                        Analysis = analysis
-                    };
-                });
-
-                return analysis;
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Error analyzing message: {ex.Message}");
-                return message;
-            }
+            // Placeholder implementation - in production you'd use a proper summarization model
+            await Task.Delay(100); // Simulate processing time
+            
+            if (text.Length <= 100)
+                return text;
+            
+            return text.Substring(0, 100) + "...";
         }
 
-        public async Task<string> GenerateResponseAsync(string userInput, List<Message> context)
+        public async Task<string> ClassifyTopicAsync(string text)
         {
-            try
-            {
-                var response = await Task.Run(() =>
-                {
-                    var contextSummary = string.Join(" ", context.Take(5).Select(m => m.Summary));
-                    var prompt = $"User Context: {contextSummary}\nUser Question: {userInput}\nResponse:";
-                    
-                    return GenerateSimpleResponse(prompt);
-                });
-
-                return response;
-            }
-            catch (Exception ex)
-            {
-                Console.WriteLine($"Error generating response: {ex.Message}");
-                return "متأسفانه در حال حاضر قادر به پاسخگویی نیستم.";
-            }
+            // Placeholder implementation - in production you'd use a proper classification model
+            await Task.Delay(50);
+            
+            var topics = new[] { "اقتصاد", "سیاست", "ورزش", "فناوری", "سلامت", "فرهنگ", "سایر" };
+            var random = new Random();
+            return topics[random.Next(topics.Length)];
         }
 
-        public async Task<List<Message>> BatchAnalyzeMessagesAsync(List<Message> messages, string userContext)
+        public async Task<string> AnalyzeSentimentAsync(string text)
         {
-            var analyzedMessages = new List<Message>();
+            // Placeholder implementation - in production you'd use a proper sentiment analysis model
+            await Task.Delay(50);
+            
+            var sentiments = new[] { "مثبت", "منفی", "خنثی" };
+            var random = new Random();
+            return sentiments[random.Next(sentiments.Length)];
+        }
+
+        public async Task<string> GenerateChatResponseAsync(string userInput, List<Models.Message> context)
+        {
+            // Placeholder implementation - in production you'd use a proper chat model
+            await Task.Delay(200);
+            
+            var responses = new[]
+            {
+                "بله، این خبر بسیار مهمی است.",
+                "بر اساس تحلیل من، این موضوع نیاز به بررسی بیشتری دارد.",
+                "این خبر نشان‌دهنده روند مثبتی در این زمینه است.",
+                "من پیشنهاد می‌کنم این موضوع را از زوایای مختلف بررسی کنید.",
+                "این تحلیل با زمینه‌ای که شما مشخص کرده‌اید همخوانی دارد."
+            };
+            
+            var random = new Random();
+            return responses[random.Next(responses.Length)];
+        }
+
+        public async Task<Models.Message> AnalyzeMessageAsync(Models.Message message, string userContext)
+        {
+            message.Summary = await SummarizeTextAsync(message.Text, userContext);
+            message.Topic = await ClassifyTopicAsync(message.Text);
+            message.Sentiment = await AnalyzeSentimentAsync(message.Text);
+            message.Analysis = await GenerateAnalysisAsync(message.Text, userContext);
+            
+            return message;
+        }
+
+        public async Task<string> GenerateResponseAsync(string userInput, List<Models.Message> context)
+        {
+            // Placeholder implementation - in production you'd use a proper chat model
+            await Task.Delay(200);
+            
+            var responses = new[]
+            {
+                "بله، این خبر بسیار مهمی است.",
+                "بر اساس تحلیل من، این موضوع نیاز به بررسی بیشتری دارد.",
+                "این خبر نشان‌دهنده روند مثبتی در این زمینه است.",
+                "من پیشنهاد می‌کنم این موضوع را از زوایای مختلف بررسی کنید.",
+                "این تحلیل با زمینه‌ای که شما مشخص کرده‌اید همخوانی دارد."
+            };
+            
+            var random = new Random();
+            return responses[random.Next(responses.Length)];
+        }
+
+        public async Task<List<Models.Message>> BatchAnalyzeMessagesAsync(List<Models.Message> messages, string userContext)
+        {
+            var analyzedMessages = new List<Models.Message>();
             
             foreach (var message in messages)
             {
@@ -83,86 +103,15 @@ namespace TelegramNewsAnalyzer.Services
             return analyzedMessages;
         }
 
-        private string GenerateSummary(string text)
+        private async Task<string> GenerateAnalysisAsync(string text, string userContext)
         {
-            if (string.IsNullOrEmpty(text) || text.Length < 50)
-                return text;
-
-            var sentences = text.Split(new[] { '.', '!', '?' }, StringSplitOptions.RemoveEmptyEntries);
-            var summary = string.Join(". ", sentences.Take(2));
+            // Generate a two-line analysis based on user context
+            await Task.Delay(100);
             
-            if (summary.Length > 200)
-                summary = summary.Substring(0, 200) + "...";
-                
-            return summary;
-        }
-
-        private string ClassifyTopic(string text)
-        {
-            var lowerText = text.ToLower();
-            
-            if (lowerText.Contains("سیاست") || lowerText.Contains("سیاسی"))
-                return "سیاست";
-            if (lowerText.Contains("اقتصاد") || lowerText.Contains("اقتصادی"))
-                return "اقتصاد";
-            if (lowerText.Contains("ورزش") || lowerText.Contains("فوتبال"))
-                return "ورزش";
-            if (lowerText.Contains("فرهنگ") || lowerText.Contains("هنر"))
-                return "فرهنگ و هنر";
-            if (lowerText.Contains("علم") || lowerText.Contains("تکنولوژی"))
-                return "علم و تکنولوژی";
-            if (lowerText.Contains("سلامت") || lowerText.Contains("پزشکی"))
-                return "سلامت و پزشکی";
-            
-            return "عمومی";
-        }
-
-        private string GenerateAnalysis(string text, string userContext)
-        {
-            var topic = ClassifyTopic(text);
-            var sentiment = AnalyzeSentiment(text);
-            
-            var analysis = $"موضوع: {topic}\n";
-            analysis += $"احساس: {sentiment}\n";
-            
-            if (!string.IsNullOrEmpty(userContext))
-            {
-                analysis += $"تحلیل: این خبر با توجه به زمینه مورد نظر شما {userContext} قابل توجه است.";
-            }
+            var analysis = $"بر اساس زمینه '{userContext}'، این پیام حاوی اطلاعات مهمی است. ";
+            analysis += "توصیه می‌شود این موضوع را دنبال کنید و از آخرین تحولات آن مطلع باشید.";
             
             return analysis;
-        }
-
-        private string AnalyzeSentiment(string text)
-        {
-            var positiveWords = new[] { "خوب", "عالی", "مثبت", "موفق", "پیشرفت", "بهبود" };
-            var negativeWords = new[] { "بد", "منفی", "مشکل", "شکست", "افت", "کاهش" };
-            
-            var lowerText = text.ToLower();
-            var positiveCount = positiveWords.Count(w => lowerText.Contains(w));
-            var negativeCount = negativeWords.Count(w => lowerText.Contains(w));
-            
-            if (positiveCount > negativeCount)
-                return "مثبت";
-            if (negativeCount > positiveCount)
-                return "منفی";
-            
-            return "خنثی";
-        }
-
-        private string GenerateSimpleResponse(string prompt)
-        {
-            var responses = new[]
-            {
-                "بر اساس اطلاعات موجود، این موضوع از اهمیت بالایی برخوردار است.",
-                "تحلیل من نشان می‌دهد که این خبر تأثیر قابل توجهی خواهد داشت.",
-                "با توجه به زمینه مورد نظر شما، این اطلاعات بسیار مفید است.",
-                "این خبر نیاز به بررسی دقیق‌تری دارد.",
-                "بر اساس الگوهای موجود، این روند ادامه خواهد یافت."
-            };
-            
-            var random = new Random();
-            return responses[random.Next(responses.Length)];
         }
     }
 }

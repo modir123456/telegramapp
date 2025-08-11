@@ -10,5 +10,6 @@ namespace TelegramNewsAnalyzer.Models
         public string Summary { get; set; } = string.Empty;
         public string Analysis { get; set; } = string.Empty;
         public string Topic { get; set; } = string.Empty;
+        public string Sentiment { get; set; } = string.Empty;
     }
 }

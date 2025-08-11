@@ -21,19 +21,24 @@ namespace TelegramNewsAnalyzer.Services
             try
             {
                 var client = new Client(Config);
-                var result = await client.Login(phoneNumber);
+                await client.ConnectAsync();
                 
-                if (result == "verification_code")
+                var result = await client.Auth_SendCode(phoneNumber, 
+                    int.Parse(Config("ApiId")), 
+                    Config("ApiHash"), 
+                    new CodeSettings());
+                
+                if (result is Auth_SentCode sentCode && sentCode.phone_code_hash != null)
                 {
                     _clients[phoneNumber] = client;
+                    _userSessions[phoneNumber] = sentCode.phone_code_hash;
                     return true;
                 }
-                
                 return false;
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Error sending verification code: {ex.Message}");
+                Console.WriteLine($"Error sending code: {ex.Message}");
                 return false;
             }
         }
@@ -42,18 +47,18 @@ namespace TelegramNewsAnalyzer.Services
         {
             try
             {
-                if (!_clients.ContainsKey(phoneNumber))
+                if (!_clients.ContainsKey(phoneNumber) || !_userSessions.ContainsKey(phoneNumber))
                     return false;
 
                 var client = _clients[phoneNumber];
-                var result = await client.Login(code);
+                var phoneCodeHash = _userSessions[phoneNumber];
                 
-                if (result == null)
+                var result = await client.Auth_SignIn(phoneNumber, phoneCodeHash, code, null);
+                if (result != null)
                 {
-                    _userSessions[phoneNumber] = phoneNumber;
+                    _userSessions.Remove(phoneNumber);
                     return true;
                 }
-                
                 return false;
             }
             catch (Exception ex)
@@ -63,112 +68,144 @@ namespace TelegramNewsAnalyzer.Services
             }
         }
 
-        public async Task<List<Channel>> GetUserChannelsAsync(string phoneNumber)
+        public async Task<List<Models.Channel>> GetUserChannelsAsync(string phoneNumber)
         {
             try
             {
                 if (!_clients.ContainsKey(phoneNumber))
-                    return new List<Channel>();
+                    return new List<Models.Channel>();
 
                 var client = _clients[phoneNumber];
-                var dialogs = await client.Messages_GetDialogs();
+                var dialogs = await client.Messages_GetDialogs(DateTime.MinValue, 0, null, 100, 0L, null, false);
                 
-                var channels = new List<Channel>();
-                foreach (var dialog in dialogs.dialogs)
+                var channels = new List<Models.Channel>();
+                foreach (var dialog in dialogs.Dialogs)
                 {
-                    if (dialog.Peer is Channel channel)
+                    if (dialog.Peer is TL.PeerChannel peerChannel)
                     {
-                        channels.Add(new Channel
+                        // Get channel info to access properties
+                        try
                         {
-                            Id = channel.ID,
-                            Title = channel.title,
-                            Username = channel.username ?? "",
-                            MemberCount = channel.participants_count ?? 0
-                        });
+                            var channel = await client.Channels_GetChannels(new[] { new InputChannel(peerChannel.channel_id, 0) });
+                            if (channel.chats.Count > 0)
+                            {
+                                var tlChannel = channel.chats.Values.First() as TL.Channel;
+                                if (tlChannel != null)
+                                {
+                                    channels.Add(new Models.Channel
+                                    {
+                                        Id = tlChannel.ID,
+                                        Title = tlChannel.title,
+                                        Username = tlChannel.username ?? "",
+                                        MemberCount = tlChannel.participants_count
+                                    });
+                                }
+                            }
+                        }
+                        catch
+                        {
+                            // Continue with next dialog if channel info can't be retrieved
+                        }
                     }
                 }
-                
                 return channels;
             }
             catch (Exception ex)
             {
                 Console.WriteLine($"Error getting channels: {ex.Message}");
-                return new List<Channel>();
+                return new List<Models.Channel>();
             }
         }
 
-        public async Task<List<Message>> GetChannelMessagesAsync(string phoneNumber, List<long> channelIds, int messageCount)
+        public async Task<List<Models.Message>> GetChannelMessagesAsync(string phoneNumber, List<long> channelIds, int messageCount)
         {
             try
             {
                 if (!_clients.ContainsKey(phoneNumber))
-                    return new List<Message>();
+                    return new List<Models.Message>();
 
                 var client = _clients[phoneNumber];
-                var messages = new List<Message>();
+                var messages = new List<Models.Message>();
+                
+                // Get channels to access access_hash
+                var channels = await GetUserChannelsAsync(phoneNumber);
+                var channelDict = channels.ToDictionary(c => c.Id);
                 
                 foreach (var channelId in channelIds)
                 {
-                    var inputChannel = new InputChannel { channel_id = channelId };
-                    var history = await client.Messages_GetHistory(inputChannel, 0, 0, messageCount);
-                    
-                    foreach (var msg in history.Messages)
+                    if (channelDict.TryGetValue(channelId, out var channel))
                     {
-                        if (msg is Message message && !string.IsNullOrEmpty(message.message))
+                        // We need to get the TL.Channel to access access_hash
+                        var dialogs = await client.Messages_GetDialogs(DateTime.MinValue, 0, null, 100, 0L, null, false);
+                        
+                        // Find the dialog for this channel
+                        var dialog = dialogs.Dialogs.FirstOrDefault(d => d.Peer is TL.PeerChannel pc && pc.channel_id == channelId);
+                        if (dialog?.Peer is TL.PeerChannel peerChannel)
                         {
-                            messages.Add(new Message
+                            // Get channel info to access access_hash
+                            try
                             {
-                                Id = message.ID,
-                                ChannelId = channelId,
-                                ChannelTitle = GetChannelTitle(channelId, phoneNumber),
-                                Text = message.message,
-                                Date = DateTimeOffset.FromUnixTimeSeconds(message.date).DateTime
-                            });
+                                var channelInfo = await client.Channels_GetChannels(new[] { new InputChannel(channelId, 0) });
+                                if (channelInfo.chats.Count > 0)
+                                {
+                                    var tlChannel = channelInfo.chats.Values.First() as TL.Channel;
+                                    if (tlChannel != null)
+                                    {
+                                        var inputChannel = new InputChannel(channelId, tlChannel.access_hash);
+                                                                                var history = await client.Messages_GetHistory(inputChannel, 0, DateTime.MinValue, 0, messageCount, 0, 0, 0L);
+                                        
+                                        foreach (var msg in history.Messages)
+                                        {
+                                            if (msg is TL.Message message && !string.IsNullOrEmpty(message.message))
+                                            {
+                                                messages.Add(new Models.Message
+                                                {
+                                                    Id = message.ID,
+                                                    ChannelId = channelId,
+                                                    ChannelTitle = channel.Title,
+                                                    Text = message.message,
+                                                    Date = message.date
+                                                });
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            catch
+                            {
+                                // Continue with next channel if info can't be retrieved
+                            }
                         }
                     }
                 }
-                
                 return messages;
             }
             catch (Exception ex)
             {
                 Console.WriteLine($"Error getting messages: {ex.Message}");
-                return new List<Message>();
+                return new List<Models.Message>();
             }
         }
 
-        public async Task<bool> IsUserAuthenticatedAsync(string phoneNumber)
+        public Task<bool> IsUserAuthenticatedAsync(string phoneNumber)
         {
-            return _userSessions.ContainsKey(phoneNumber);
+            return Task.FromResult(_clients.ContainsKey(phoneNumber));
         }
 
         public async Task LogoutAsync(string phoneNumber)
         {
             if (_clients.ContainsKey(phoneNumber))
             {
-                _clients[phoneNumber].Dispose();
+                var client = _clients[phoneNumber];
+                client.Reset();
                 _clients.Remove(phoneNumber);
             }
-            
             _userSessions.Remove(phoneNumber);
-        }
-
-        private string GetChannelTitle(long channelId, string phoneNumber)
-        {
-            var channels = GetUserChannelsAsync(phoneNumber).Result;
-            return channels.FirstOrDefault(c => c.Id == channelId)?.Title ?? "Unknown Channel";
         }
 
         private string Config(string what)
         {
-            switch (what)
-            {
-                case "api_id": return _configuration["Telegram:ApiId"];
-                case "api_hash": return _configuration["Telegram:ApiHash"];
-                case "phone_number": return _configuration["Telegram:PhoneNumber"];
-                case "session_pathname": return _configuration["Telegram:SessionPath"];
-                default: return null;
-            }
+            return _configuration[$"Telegram:{what}"] ?? throw new Exception($"Configuration 'Telegram:{what}' not found");
         }
     }
 }

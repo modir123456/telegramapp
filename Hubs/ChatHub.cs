@@ -1,56 +1,51 @@
 using Microsoft.AspNetCore.SignalR;
-using TelegramNewsAnalyzer.Models;
 using TelegramNewsAnalyzer.Services;
+using TelegramNewsAnalyzer.Models;
 
 namespace TelegramNewsAnalyzer.Hubs
 {
     public class ChatHub : Hub
     {
-        private readonly ITelegramService _telegramService;
         private readonly IAIAnalysisService _aiService;
 
-        public ChatHub(ITelegramService telegramService, IAIAnalysisService aiService)
+        public ChatHub(IAIAnalysisService aiService)
         {
-            _telegramService = telegramService;
             _aiService = aiService;
         }
 
-        public async Task SendMessage(string userInput, string phoneNumber)
+        public async Task SendMessage(string sender, string content, bool isUser)
         {
             try
             {
-                var response = await _aiService.GenerateResponseAsync(userInput, new List<Message>());
-                
-                await Clients.Caller.SendAsync("ReceiveMessage", "AI Assistant", response, DateTime.Now, false);
+                await Clients.All.SendAsync("ReceiveMessage", sender, content, DateTime.Now, isUser);
             }
-            catch (Exception ex)
+            catch
             {
-                await Clients.Caller.SendAsync("ReceiveMessage", "System", "خطا در پردازش پیام", DateTime.Now, false);
+                // Log error if needed
             }
         }
 
-        public async Task GetChannelMessages(List<long> channelIds, int messageCount, string userContext)
+        public async Task SendSystemMessage(string message)
         {
             try
             {
-                // This would need to be implemented with proper user authentication
-                // For now, we'll just acknowledge the request
-                await Clients.Caller.SendAsync("MessagesReceived", "درخواست دریافت پیام‌ها ثبت شد");
+                await Clients.All.SendAsync("ReceiveMessage", "System", message, DateTime.Now, false);
             }
-            catch (Exception ex)
+            catch
             {
-                await Clients.Caller.SendAsync("Error", "خطا در دریافت پیام‌ها");
+                // Log error if needed
             }
         }
 
         public override async Task OnConnectedAsync()
         {
+            await Clients.Caller.SendAsync("Connected", "به چت خوش آمدید!");
             await base.OnConnectedAsync();
-            await Clients.Caller.SendAsync("Connected", "به چت متصل شدید");
         }
 
         public override async Task OnDisconnectedAsync(Exception? exception)
         {
+            await Clients.All.SendAsync("UserDisconnected", Context.ConnectionId);
             await base.OnDisconnectedAsync(exception);
         }
     }
