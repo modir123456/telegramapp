@@ -1,7 +1,8 @@
 using System.Text;
 using System.Text.Json;
 using TelegramNewsAnalyzer.Models;
-using OpenAI.Chat;
+using OpenAI_API;
+using OpenAI_API.Chat;
 
 namespace TelegramNewsAnalyzer.Services
 {
@@ -9,7 +10,7 @@ namespace TelegramNewsAnalyzer.Services
     {
         private readonly IHttpClientFactory _httpClientFactory;
         private readonly IConfiguration _configuration;
-        private readonly ChatClient? _openAiClient;
+        private readonly OpenAIAPI? _openAiClient;
         private readonly ILogger<AIAnalysisService> _logger;
 
         public AIAnalysisService(IHttpClientFactory httpClientFactory, IConfiguration configuration, ILogger<AIAnalysisService> logger)
@@ -22,7 +23,7 @@ namespace TelegramNewsAnalyzer.Services
             var openAiApiKey = _configuration["OpenAI:ApiKey"];
             if (!string.IsNullOrEmpty(openAiApiKey))
             {
-                _openAiClient = new ChatClient("gpt-4o-mini", openAiApiKey);
+                _openAiClient = new OpenAIAPI(openAiApiKey);
             }
         }
 
@@ -188,8 +189,10 @@ namespace TelegramNewsAnalyzer.Services
             {
                 try
                 {
-                    var response = await _openAiClient.CompleteChatAsync(prompt);
-                    return response.Value.Content[0].Text;
+                    var chat = _openAiClient.Chat.CreateConversation();
+                    chat.AppendUserInput(prompt);
+                    var response = await chat.GetResponseFromChatbotAsync();
+                    return response;
                 }
                 catch (Exception ex)
                 {

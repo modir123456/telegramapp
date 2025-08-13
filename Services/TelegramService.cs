@@ -27,7 +27,8 @@ namespace TelegramNewsAnalyzer.Services
                 
                 var client = new Client(Config);
                 await client.ConnectAsync();
-                
+
+                // Send verification code
                 var result = await client.Auth_SendCode(phoneNumber, 
                     int.Parse(Config("ApiId")), 
                     Config("ApiHash"), 
@@ -68,9 +69,10 @@ namespace TelegramNewsAnalyzer.Services
 
                 var result = await client.Auth_SignIn(phoneNumber, phoneCodeHash, code);
                 
-                if (result.User != null)
+                if (result is Auth_Authorization auth && auth.user != null)
                 {
                     _logger.LogInformation("Successfully verified and signed in {PhoneNumber}", phoneNumber);
+                    _userSessions.Remove(phoneNumber); // Remove session hash after successful login
                     return true;
                 }
                 
@@ -97,94 +99,57 @@ namespace TelegramNewsAnalyzer.Services
                 }
 
                 var client = _clients[phoneNumber];
-                
-                // Get dialogs with more comprehensive parameters
-                var dialogs = await client.Messages_GetDialogs(
-                    offsetDate: DateTime.MinValue,
-                    offsetId: 0,
-                    offsetPeer: null,
-                    limit: 200, // Increase limit to get more channels
-                    hash: 0L,
-                    folderId: null,
-                    pinned: false
-                );
-                
-                _logger.LogInformation("Retrieved {DialogCount} dialogs for {PhoneNumber}", dialogs.Dialogs.Length, phoneNumber);
-                
                 var channels = new List<Models.Channel>();
-                var channelCount = 0;
-                var errorCount = 0;
                 
-                foreach (var dialog in dialogs.Dialogs)
+                try
                 {
-                    if (dialog.Peer is TL.PeerChannel peerChannel)
+                    // Get dialogs
+                    var dialogs = await client.Messages_GetDialogs();
+                    
+                    _logger.LogInformation("Retrieved {DialogCount} dialogs for {PhoneNumber}", dialogs.Dialogs.Length, phoneNumber);
+                    
+                    // Process each dialog
+                    foreach (var dialog in dialogs.Dialogs)
                     {
-                        channelCount++;
-                        try
+                        if (dialog.Peer is TL.PeerChannel peerChannel)
                         {
-                            // Get channel info using the peer information
-                            var channelInfo = dialogs.Chats.Values
-                                .OfType<TL.Channel>()
-                                .FirstOrDefault(c => c.ID == peerChannel.channel_id);
-
-                            if (channelInfo != null)
+                            try
                             {
-                                // Only include channels (not groups) that the user can read
-                                if (channelInfo.broadcast || channelInfo.megagroup)
+                                // Try to get channel details
+                                var channelResult = await client.Channels_GetChannels(new[] { new InputChannel(peerChannel.channel_id, 0) });
+                                if (channelResult.chats.Count > 0)
                                 {
-                                    var channel = new Models.Channel
+                                    var tlChannel = channelResult.chats.Values.First() as TL.Channel;
+                                    if (tlChannel != null)
                                     {
-                                        Id = channelInfo.ID,
-                                        Title = channelInfo.title ?? "بدون نام",
-                                        Username = channelInfo.username ?? "",
-                                        MemberCount = channelInfo.participants_count
-                                    };
-                                    
-                                    channels.Add(channel);
-                                    _logger.LogDebug("Added channel: {ChannelTitle} (ID: {ChannelId})", channel.Title, channel.Id);
-                                }
-                            }
-                            else
-                            {
-                                // Fallback: try to get channel info via API call
-                                try
-                                {
-                                    var channelResult = await client.Channels_GetChannels(new[] { new InputChannel(peerChannel.channel_id, 0) });
-                                    if (channelResult.chats.Count > 0)
-                                    {
-                                        var tlChannel = channelResult.chats.Values.First() as TL.Channel;
-                                        if (tlChannel != null && (tlChannel.broadcast || tlChannel.megagroup))
+                                        var channel = new Models.Channel
                                         {
-                                            var channel = new Models.Channel
-                                            {
-                                                Id = tlChannel.ID,
-                                                Title = tlChannel.title ?? "بدون نام",
-                                                Username = tlChannel.username ?? "",
-                                                MemberCount = tlChannel.participants_count
-                                            };
-                                            
-                                            channels.Add(channel);
-                                            _logger.LogDebug("Added channel via API: {ChannelTitle} (ID: {ChannelId})", channel.Title, channel.Id);
-                                        }
+                                            Id = tlChannel.ID,
+                                            Title = tlChannel.title ?? "بدون نام",
+                                            Username = tlChannel.username ?? "",
+                                            MemberCount = tlChannel.participants_count
+                                        };
+                                        
+                                        channels.Add(channel);
+                                        _logger.LogDebug("Added channel: {ChannelTitle} (ID: {ChannelId})", channel.Title, channel.Id);
                                     }
                                 }
-                                catch (Exception apiEx)
-                                {
-                                    _logger.LogDebug(apiEx, "Could not get channel info via API for channel {ChannelId}", peerChannel.channel_id);
-                                    errorCount++;
-                                }
                             }
-                        }
-                        catch (Exception ex)
-                        {
-                            _logger.LogDebug(ex, "Error processing channel {ChannelId}", peerChannel.channel_id);
-                            errorCount++;
+                            catch (Exception channelEx)
+                            {
+                                _logger.LogDebug(channelEx, "Could not get channel info for channel {ChannelId}", peerChannel.channel_id);
+                            }
                         }
                     }
                 }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Error getting dialogs, returning empty list");
+                    return new List<Models.Channel>();
+                }
                 
-                _logger.LogInformation("Successfully retrieved {ChannelCount} channels out of {TotalChannelPeers} channel peers for {PhoneNumber} (Errors: {ErrorCount})", 
-                    channels.Count, channelCount, phoneNumber, errorCount);
+                _logger.LogInformation("Successfully retrieved {ChannelCount} channels for {PhoneNumber}", 
+                    channels.Count, phoneNumber);
                 
                 return channels.OrderBy(c => c.Title).ToList();
             }
@@ -223,39 +188,42 @@ namespace TelegramNewsAnalyzer.Services
                         {
                             _logger.LogDebug("Getting messages from channel: {ChannelTitle} (ID: {ChannelId})", channel.Title, channelId);
                             
-                            // Get channel access hash
-                            var dialogs = await client.Messages_GetDialogs(DateTime.MinValue, 0, null, 200, 0L, null, false);
-                            var channelInfo = dialogs.Chats.Values
-                                .OfType<TL.Channel>()
-                                .FirstOrDefault(c => c.ID == channelId);
-
-                            if (channelInfo != null)
+                            try
                             {
-                                var inputChannel = new InputChannel(channelId, channelInfo.access_hash);
-                                var history = await client.Messages_GetHistory(inputChannel, 0, DateTime.MinValue, 0, messageCount, 0, 0, 0L);
-                                
-                                var channelMessages = 0;
-                                foreach (var msg in history.Messages)
+                                // Get channel info to get access hash
+                                var channelResult = await client.Channels_GetChannels(new[] { new InputChannel(channelId, 0) });
+                                if (channelResult.chats.Count > 0)
                                 {
-                                    if (msg is TL.Message message && !string.IsNullOrWhiteSpace(message.message))
+                                    var tlChannel = channelResult.chats.Values.First() as TL.Channel;
+                                    if (tlChannel != null)
                                     {
-                                        messages.Add(new Models.Message
+                                        var inputChannel = new InputChannel(channelId, tlChannel.access_hash);
+                                        var history = await client.Messages_GetHistory(inputChannel, 0, DateTime.MinValue, 0, messageCount, 0, 0, 0L);
+                                        
+                                        var channelMessages = 0;
+                                        foreach (var msg in history.Messages)
                                         {
-                                            Id = message.ID,
-                                            ChannelId = channelId,
-                                            ChannelTitle = channel.Title,
-                                            Text = message.message.Trim(),
-                                            Date = message.date
-                                        });
-                                        channelMessages++;
+                                            if (msg is TL.Message message && !string.IsNullOrWhiteSpace(message.message))
+                                            {
+                                                messages.Add(new Models.Message
+                                                {
+                                                    Id = message.ID,
+                                                    ChannelId = channelId,
+                                                    ChannelTitle = channel.Title,
+                                                    Text = message.message.Trim(),
+                                                    Date = message.date
+                                                });
+                                                channelMessages++;
+                                            }
+                                        }
+                                        
+                                        _logger.LogDebug("Retrieved {MessageCount} messages from {ChannelTitle}", channelMessages, channel.Title);
                                     }
                                 }
-                                
-                                _logger.LogDebug("Retrieved {MessageCount} messages from {ChannelTitle}", channelMessages, channel.Title);
                             }
-                            else
+                            catch (Exception channelEx)
                             {
-                                _logger.LogWarning("Could not find channel info for ID: {ChannelId}", channelId);
+                                _logger.LogError(channelEx, "Error getting messages from channel {ChannelId}", channelId);
                             }
                         }
                         else
@@ -265,7 +233,7 @@ namespace TelegramNewsAnalyzer.Services
                     }
                     catch (Exception ex)
                     {
-                        _logger.LogError(ex, "Error getting messages from channel {ChannelId}", channelId);
+                        _logger.LogError(ex, "Error processing channel {ChannelId}", channelId);
                     }
                 }
                 
