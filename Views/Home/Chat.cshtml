@@ -3,51 +3,131 @@
     ViewData["Title"] = "چت و تحلیل اخبار";
 }
 
-<div class="row">
+<!-- Hero Section -->
+<div class="row mb-4">
+    <div class="col-12">
+        <div class="glass p-4 rounded-3 text-center">
+            <h2 class="gradient-text mb-2">
+                <i class="fas fa-robot me-2"></i>
+                مرکز تحلیل هوشمند اخبار
+            </h2>
+            <p class="text-dark mb-0">انتخاب کانال‌ها، تحلیل پیام‌ها و چت با هوش مصنوعی</p>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
     <!-- Channel Selection Panel -->
-    <div class="col-md-4">
-        <div class="card">
-            <div class="card-header">
-                <h5>کانال‌های تلگرام</h5>
+    <div class="col-lg-4 col-md-12">
+        <div class="card shadow-modern h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    <i class="fas fa-broadcast-tower me-2"></i>
+                    کانال‌های تلگرام
+                </h5>
+                <button type="button" id="refreshChannels" class="btn btn-outline-light btn-sm">
+                    <i class="fas fa-sync-alt"></i>
+                </button>
             </div>
-            <div class="card-body">
-                <div class="mb-3">
-                    <label class="form-label">تعداد پیام‌ها:</label>
-                    <input type="number" id="messageCount" class="form-control" value="@Model.MessageCount" min="1" max="100" />
-                </div>
-                
-                <div class="mb-3">
-                    <label class="form-label">زمینه مورد نظر:</label>
-                    <input type="text" id="userContext" class="form-control" placeholder="مثال: اخبار اقتصادی" />
-                </div>
-                
-                <div class="mb-3">
-                    <button type="button" id="selectAll" class="btn btn-sm btn-outline-primary">انتخاب همه</button>
-                    <button type="button" id="deselectAll" class="btn btn-sm btn-outline-secondary">حذف انتخاب</button>
-                </div>
-                
-                <div class="channels-list" style="max-height: 400px; overflow-y: auto;">
-                    @foreach (var channel in Model.Channels)
-                    {
-                        <div class="form-check">
-                            <input class="form-check-input channel-checkbox" type="checkbox" 
-                                   value="@channel.Id" id="channel_@channel.Id" />
-                            <label class="form-check-label" for="channel_@channel.Id">
-                                <strong>@channel.Title</strong>
-                                @if (!string.IsNullOrEmpty(channel.Username))
-                                {
-                                    <small class="text-muted">(@channel.Username)</small>
-                                }
-                                <br />
-                                <small class="text-muted">@channel.MemberCount عضو</small>
+            <div class="card-body p-0">
+                <!-- Controls Section -->
+                <div class="p-3 bg-light bg-opacity-50">
+                    <div class="row g-3">
+                        <div class="col-12">
+                            <label class="form-label fw-bold">
+                                <i class="fas fa-hashtag me-2"></i>تعداد پیام‌ها:
                             </label>
+                            <div class="input-group">
+                                <span class="input-group-text glass">
+                                    <i class="fas fa-list-ol"></i>
+                                </span>
+                                <input type="number" id="messageCount" class="form-control" 
+                                       value="@Model.MessageCount" min="1" max="100" />
+                            </div>
                         </div>
-                    }
+                        
+                        <div class="col-12">
+                            <label class="form-label fw-bold">
+                                <i class="fas fa-filter me-2"></i>زمینه مورد نظر:
+                            </label>
+                            <div class="input-group">
+                                <span class="input-group-text glass">
+                                    <i class="fas fa-tag"></i>
+                                </span>
+                                <input type="text" id="userContext" class="form-control" 
+                                       placeholder="مثال: اخبار اقتصادی، فناوری، سیاست" />
+                            </div>
+                        </div>
+                        
+                        <div class="col-12">
+                            <div class="d-flex gap-2">
+                                <button type="button" id="selectAll" class="btn btn-outline-primary btn-sm flex-fill">
+                                    <i class="fas fa-check-double me-1"></i>انتخاب همه
+                                </button>
+                                <button type="button" id="deselectAll" class="btn btn-outline-secondary btn-sm flex-fill">
+                                    <i class="fas fa-times me-1"></i>حذف انتخاب
+                                </button>
+                            </div>
+                        </div>
+                    </div>
                 </div>
                 
-                <div class="mt-3">
-                    <button type="button" id="getMessages" class="btn btn-primary w-100">
-                        دریافت و تحلیل پیام‌ها
+                <!-- Channels List -->
+                <div class="channels-list" style="max-height: 400px; overflow-y: auto;">
+                    <div id="channelsContainer">
+                        @if (Model.Channels != null && Model.Channels.Any())
+                        {
+                            @foreach (var channel in Model.Channels)
+                            {
+                                <div class="form-check channel-item">
+                                    <input class="form-check-input channel-checkbox" type="checkbox" 
+                                           value="@channel.Id" id="channel_@channel.Id" />
+                                    <label class="form-check-label w-100" for="channel_@channel.Id">
+                                        <div class="d-flex align-items-center">
+                                            <div class="channel-avatar me-3">
+                                                <i class="fas fa-tv text-primary"></i>
+                                            </div>
+                                            <div class="flex-grow-1">
+                                                <div class="channel-title fw-bold">@channel.Title</div>
+                                                @if (!string.IsNullOrEmpty(channel.Username))
+                                                {
+                                                    <div class="channel-username text-muted">@channel.Username</div>
+                                                }
+                                                <div class="channel-members text-success">
+                                                    <i class="fas fa-users me-1"></i>@(channel.MemberCount?.ToString("N0") ?? "نامشخص") عضو
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </label>
+                                </div>
+                            }
+                        }
+                        else
+                        {
+                            <div class="text-center p-4">
+                                <div class="no-channels">
+                                    <i class="fas fa-satellite-dish fa-3x text-muted mb-3"></i>
+                                    <h6 class="text-muted">کانالی یافت نشد</h6>
+                                    <p class="text-muted small">ابتدا در تلگرام عضو کانال‌هایی شوید</p>
+                                    <button type="button" id="refreshChannels2" class="btn btn-outline-primary btn-sm">
+                                        <i class="fas fa-sync-alt me-2"></i>بروزرسانی
+                                    </button>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+                
+                <div class="p-3">
+                    <button type="button" id="getMessages" class="btn btn-primary w-100 btn-lg">
+                        <span class="btn-text">
+                            <i class="fas fa-download me-2"></i>
+                            دریافت و تحلیل پیام‌ها
+                        </span>
+                        <span class="btn-loading d-none">
+                            <i class="fas fa-spinner fa-spin me-2"></i>
+                            در حال پردازش...
+                        </span>
                     </button>
                 </div>
             </div>
@@ -55,36 +135,69 @@
     </div>
     
     <!-- Chat and Messages Panel -->
-    <div class="col-md-8">
-        <div class="card">
-            <div class="card-header">
-                <h5>چت با هوش مصنوعی</h5>
+    <div class="col-lg-8 col-md-12">
+        <!-- Chat Section -->
+        <div class="card shadow-modern mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    <i class="fas fa-comments me-2"></i>
+                    چت با هوش مصنوعی
+                </h5>
+                <button type="button" id="clearChat" class="btn btn-outline-light btn-sm">
+                    <i class="fas fa-trash me-1"></i>پاک کردن
+                </button>
             </div>
-            <div class="card-body">
+            <div class="card-body p-0">
                 <!-- Chat Messages -->
-                <div id="chatMessages" class="chat-messages" style="height: 300px; overflow-y: auto; border: 1px solid #ddd; padding: 10px; margin-bottom: 15px;">
-                    <div class="text-center text-muted">
-                        <p>پیام‌های چت اینجا نمایش داده می‌شود</p>
+                <div id="chatMessages" class="chat-messages" style="height: 350px; overflow-y: auto;">
+                    <div class="welcome-message text-center p-4">
+                        <div class="ai-avatar mb-3">
+                            <i class="fas fa-robot fa-3x text-primary"></i>
+                        </div>
+                        <h6 class="text-dark">سلام! من دستیار هوشمند شما هستم</h6>
+                        <p class="text-muted small mb-0">
+                            ابتدا کانال‌هایتان را انتخاب کنید و پیام‌ها را تحلیل کنید، سپس سوالات خود را از من بپرسید
+                        </p>
                     </div>
                 </div>
                 
                 <!-- Chat Input -->
-                <div class="input-group">
-                    <input type="text" id="chatInput" class="form-control" placeholder="پیام خود را بنویسید..." />
-                    <button class="btn btn-primary" type="button" id="sendMessage">ارسال</button>
+                <div class="p-3 border-top">
+                    <div class="input-group">
+                        <input type="text" id="chatInput" class="form-control" 
+                               placeholder="پیام خود را بنویسید..." 
+                               disabled />
+                        <button class="btn btn-primary" type="button" id="sendMessage" disabled>
+                            <i class="fas fa-paper-plane"></i>
+                        </button>
+                    </div>
+                    <small class="text-muted mt-2 d-block">
+                        <i class="fas fa-info-circle me-1"></i>
+                        برای فعال شدن چت، ابتدا پیام‌هایی را تحلیل کنید
+                    </small>
                 </div>
             </div>
         </div>
         
-        <!-- Analyzed Messages -->
-        <div class="card mt-3">
-            <div class="card-header">
-                <h5>پیام‌های تحلیل شده</h5>
+        <!-- Analysis Results -->
+        <div class="card shadow-modern">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">
+                    <i class="fas fa-chart-bar me-2"></i>
+                    نتایج تحلیل پیام‌ها
+                </h5>
+                <div id="messageStats" class="text-white small"></div>
             </div>
             <div class="card-body">
                 <div id="analyzedMessages">
-                    <div class="text-center text-muted">
-                        <p>پیام‌های تحلیل شده اینجا نمایش داده می‌شود</p>
+                    <div class="text-center p-5">
+                        <div class="analysis-placeholder">
+                            <i class="fas fa-brain fa-4x text-muted mb-3"></i>
+                            <h6 class="text-muted">آماده تحلیل هوشمند</h6>
+                            <p class="text-muted">
+                                پیام‌های تحلیل شده اینجا نمایش داده می‌شود
+                            </p>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -93,38 +206,152 @@
 </div>
 
 @section Scripts {
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <!-- SignalR -->
     <script src="~/lib/microsoft-signalr/signalr.min.js"></script>
+    
     <script>
         let connection = new signalR.HubConnectionBuilder()
             .withUrl("/chatHub")
             .build();
         
-        connection.start().catch(err => console.error(err));
+        let analyzedData = [];
+        let isAnalysisComplete = false;
         
-        // Channel selection
-        $('#selectAll').click(function() {
-            $('.channel-checkbox').prop('checked', true);
+        connection.start()
+            .then(() => {
+                console.log('SignalR Connected');
+                addSystemMessage('اتصال برقرار شد، آماده چت هستم!');
+            })
+            .catch(err => console.error('SignalR Connection Error:', err));
+        
+        $(document).ready(function() {
+            initializeEventHandlers();
+            checkChannelsAvailability();
         });
         
-        $('#deselectAll').click(function() {
-            $('.channel-checkbox').prop('checked', false);
-        });
+        function initializeEventHandlers() {
+            // Channel selection
+            $('#selectAll').click(() => $('.channel-checkbox').prop('checked', true));
+            $('#deselectAll').click(() => $('.channel-checkbox').prop('checked', false));
+            
+            // Refresh channels
+            $('#refreshChannels, #refreshChannels2').click(refreshChannels);
+            
+            // Get messages
+            $('#getMessages').click(getMessages);
+            
+            // Send chat message
+            $('#sendMessage').click(sendChatMessage);
+            $('#chatInput').keypress(function(e) {
+                if (e.which === 13 && !$(this).prop('disabled')) {
+                    sendChatMessage();
+                }
+            });
+            
+            // Clear chat
+            $('#clearChat').click(clearChat);
+            
+            // Auto-enable chat input when channels are selected
+            $('.channel-checkbox').change(updateUIState);
+        }
         
-        // Get messages
-        $('#getMessages').click(function() {
+        function checkChannelsAvailability() {
+            const channelCount = $('.channel-checkbox').length;
+            if (channelCount === 0) {
+                $('#getMessages').prop('disabled', true).html('<i class="fas fa-exclamation-triangle me-2"></i>کانالی موجود نیست');
+            }
+        }
+        
+        function refreshChannels() {
+            const btn = $(this);
+            const originalHtml = btn.html();
+            btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i>');
+            
+            $.ajax({
+                url: '/api/chat/channels',
+                method: 'GET',
+                success: function(response) {
+                    if (response.success && response.channels) {
+                        updateChannelsList(response.channels);
+                        addSystemMessage(`${response.channels.length} کانال یافت شد`);
+                    }
+                },
+                error: function() {
+                    addSystemMessage('خطا در بروزرسانی کانال‌ها', 'error');
+                },
+                complete: function() {
+                    btn.prop('disabled', false).html(originalHtml);
+                }
+            });
+        }
+        
+        function updateChannelsList(channels) {
+            const container = $('#channelsContainer');
+            if (channels.length === 0) {
+                container.html(`
+                    <div class="text-center p-4">
+                        <div class="no-channels">
+                            <i class="fas fa-satellite-dish fa-3x text-muted mb-3"></i>
+                            <h6 class="text-muted">کانالی یافت نشد</h6>
+                            <p class="text-muted small">ابتدا در تلگرام عضو کانال‌هایی شوید</p>
+                        </div>
+                    </div>
+                `);
+                return;
+            }
+            
+            let html = '';
+            channels.forEach(channel => {
+                html += `
+                    <div class="form-check channel-item">
+                        <input class="form-check-input channel-checkbox" type="checkbox" 
+                               value="${channel.id}" id="channel_${channel.id}" />
+                        <label class="form-check-label w-100" for="channel_${channel.id}">
+                            <div class="d-flex align-items-center">
+                                <div class="channel-avatar me-3">
+                                    <i class="fas fa-tv text-primary"></i>
+                                </div>
+                                <div class="flex-grow-1">
+                                    <div class="channel-title fw-bold">${channel.title}</div>
+                                    ${channel.username ? `<div class="channel-username text-muted">${channel.username}</div>` : ''}
+                                    <div class="channel-members text-success">
+                                        <i class="fas fa-users me-1"></i>${(channel.memberCount || 0).toLocaleString('fa-IR')} عضو
+                                    </div>
+                                </div>
+                            </div>
+                        </label>
+                    </div>
+                `;
+            });
+            
+            container.html(html);
+            $('.channel-checkbox').change(updateUIState);
+            checkChannelsAvailability();
+        }
+        
+        function getMessages() {
             const selectedChannels = $('.channel-checkbox:checked').map(function() {
                 return parseInt($(this).val());
             }).get();
             
             const messageCount = parseInt($('#messageCount').val());
-            const userContext = $('#userContext').val();
+            const userContext = $('#userContext').val().trim();
             
             if (selectedChannels.length === 0) {
-                alert('لطفاً حداقل یک کانال انتخاب کنید');
+                addSystemMessage('لطفاً حداقل یک کانال انتخاب کنید', 'error');
                 return;
             }
             
-            $('#getMessages').prop('disabled', true).text('در حال پردازش...');
+            if (messageCount < 1 || messageCount > 100) {
+                addSystemMessage('تعداد پیام‌ها باید بین ۱ تا ۱۰۰ باشد', 'error');
+                return;
+            }
+            
+            const btn = $('#getMessages');
+            btn.prop('disabled', true).find('.btn-text').addClass('d-none');
+            btn.find('.btn-loading').removeClass('d-none');
             
             $.ajax({
                 url: '/api/chat/getMessages',
@@ -133,39 +360,41 @@
                 data: JSON.stringify({
                     channelIds: selectedChannels,
                     messageCount: messageCount,
-                    userContext: userContext
+                    userContext: userContext || 'عمومی'
                 }),
                 success: function(response) {
                     if (response.success) {
+                        analyzedData = response.messages;
+                        isAnalysisComplete = true;
                         displayAnalyzedMessages(response.messages);
-                        addChatMessage('System', `${response.count} پیام دریافت و تحلیل شد`, false);
+                        updateMessageStats(response.messages);
+                        enableChatInterface();
+                        addSystemMessage(`✅ ${response.count} پیام با موفقیت تحلیل شد`);
                     } else {
-                        alert('خطا در دریافت پیام‌ها: ' + response.error);
+                        addSystemMessage('خطا در دریافت پیام‌ها: ' + response.error, 'error');
                     }
                 },
-                error: function() {
-                    alert('خطا در ارتباط با سرور');
+                error: function(xhr) {
+                    let errorMsg = 'خطا در ارتباط با سرور';
+                    if (xhr.status === 401) {
+                        errorMsg = 'جلسه شما منقضی شده، لطفاً دوباره وارد شوید';
+                    }
+                    addSystemMessage(errorMsg, 'error');
                 },
                 complete: function() {
-                    $('#getMessages').prop('disabled', false).text('دریافت و تحلیل پیام‌ها');
+                    btn.prop('disabled', false).find('.btn-text').removeClass('d-none');
+                    btn.find('.btn-loading').addClass('d-none');
                 }
             });
-        });
-        
-        // Send chat message
-        $('#sendMessage').click(sendChatMessage);
-        $('#chatInput').keypress(function(e) {
-            if (e.which === 13) {
-                sendChatMessage();
-            }
-        });
+        }
         
         function sendChatMessage() {
             const message = $('#chatInput').val().trim();
-            if (!message) return;
+            if (!message || !isAnalysisComplete) return;
             
             addChatMessage('شما', message, true);
-            $('#chatInput').val('');
+            $('#chatInput').val('').prop('disabled', true);
+            $('#sendMessage').prop('disabled', true).html('<i class="fas fa-spinner fa-spin"></i>');
             
             $.ajax({
                 url: '/api/chat/chat',
@@ -173,73 +402,309 @@
                 contentType: 'application/json',
                 data: JSON.stringify({
                     userInput: message,
-                    context: []
+                    context: analyzedData.slice(-5) // Send last 5 analyzed messages as context
                 }),
                 success: function(response) {
                     if (response.success) {
-                        addChatMessage('هوش مصنوعی', response.response, false);
+                        addChatMessage('🤖 هوش مصنوعی', response.response, false);
                     } else {
-                        addChatMessage('System', 'خطا در پردازش پیام', false);
+                        addSystemMessage('خطا در پردازش پیام', 'error');
                     }
                 },
                 error: function() {
-                    addChatMessage('System', 'خطا در ارتباط با سرور', false);
+                    addSystemMessage('خطا در ارتباط با سرور', 'error');
+                },
+                complete: function() {
+                    $('#chatInput').prop('disabled', false).focus();
+                    $('#sendMessage').prop('disabled', false).html('<i class="fas fa-paper-plane"></i>');
                 }
             });
         }
         
         function addChatMessage(sender, content, isUser) {
+            const timestamp = new Date().toLocaleTimeString('fa-IR');
+            const messageClass = isUser ? 'user' : 'ai';
+            const bubbleClass = isUser ? 'user' : 'ai';
+            
             const messageHtml = `
-                <div class="mb-2 ${isUser ? 'text-end' : 'text-start'}">
-                    <small class="text-muted">${sender}</small>
-                    <div class="d-inline-block p-2 rounded ${isUser ? 'bg-primary text-white' : 'bg-light'}">
+                <div class="chat-message ${messageClass}" data-aos="fade-up">
+                    <div class="chat-sender">${sender} - ${timestamp}</div>
+                    <div class="chat-bubble ${bubbleClass}">
                         ${content}
                     </div>
                 </div>
             `;
             
+            $('.welcome-message').remove();
             $('#chatMessages').append(messageHtml);
-            $('#chatMessages').scrollTop($('#chatMessages')[0].scrollHeight);
+            scrollToBottom('#chatMessages');
+        }
+        
+        function addSystemMessage(message, type = 'info') {
+            const iconClass = type === 'error' ? 'fas fa-exclamation-triangle text-danger' : 'fas fa-info-circle text-primary';
+            const messageHtml = `
+                <div class="chat-message system text-center" data-aos="fade-up">
+                    <div class="chat-bubble ai border">
+                        <i class="${iconClass} me-2"></i>${message}
+                    </div>
+                </div>
+            `;
+            
+            $('.welcome-message').remove();
+            $('#chatMessages').append(messageHtml);
+            scrollToBottom('#chatMessages');
         }
         
         function displayAnalyzedMessages(messages) {
             if (messages.length === 0) {
-                $('#analyzedMessages').html('<div class="text-center text-muted"><p>پیامی یافت نشد</p></div>');
+                $('#analyzedMessages').html(`
+                    <div class="text-center p-4">
+                        <i class="fas fa-inbox fa-3x text-muted mb-3"></i>
+                        <h6 class="text-muted">پیامی یافت نشد</h6>
+                    </div>
+                `);
                 return;
             }
             
             let html = '';
-            messages.forEach(function(message) {
+            messages.forEach((message, index) => {
+                const date = new Date(message.date).toLocaleString('fa-IR');
                 html += `
-                    <div class="card mb-3">
+                    <div class="message-card" data-aos="fade-up" data-aos-delay="${index * 100}">
                         <div class="card-header">
-                            <strong>${message.channelTitle}</strong>
-                            <small class="text-muted float-start">${new Date(message.date).toLocaleString('fa-IR')}</small>
+                            <div class="d-flex justify-content-between align-items-center">
+                                <strong>
+                                    <i class="fas fa-tv me-2"></i>${message.channelTitle}
+                                </strong>
+                                <small class="text-muted">${date}</small>
+                            </div>
                         </div>
                         <div class="card-body">
-                            <p><strong>متن:</strong> ${message.text}</p>
-                            <p><strong>خلاصه:</strong> ${message.summary}</p>
-                            <p><strong>تحلیل:</strong> ${message.analysis}</p>
-                            <span class="badge bg-info">${message.topic}</span>
+                            <div class="message-content mb-3">
+                                <strong>📝 متن:</strong>
+                                <p class="mt-2">${message.text}</p>
+                            </div>
+                            
+                            <div class="analysis-content">
+                                <div class="row g-3">
+                                    <div class="col-md-6">
+                                        <div class="analysis-item">
+                                            <strong>📋 خلاصه:</strong>
+                                            <p class="mt-1">${message.summary}</p>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="analysis-item">
+                                            <strong>🔍 تحلیل:</strong>
+                                            <p class="mt-1">${message.analysis}</p>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="mt-3 d-flex gap-2 flex-wrap">
+                                    <span class="badge">${message.topic}</span>
+                                    ${message.sentiment ? `<span class="badge bg-secondary">${message.sentiment}</span>` : ''}
+                                </div>
+                            </div>
                         </div>
                     </div>
                 `;
             });
             
             $('#analyzedMessages').html(html);
+            
+            // Initialize AOS if available
+            if (typeof AOS !== 'undefined') {
+                AOS.refresh();
+            }
         }
         
-        // SignalR connection events
+        function updateMessageStats(messages) {
+            const totalMessages = messages.length;
+            const topics = {};
+            messages.forEach(msg => {
+                topics[msg.topic] = (topics[msg.topic] || 0) + 1;
+            });
+            
+            const topTopic = Object.keys(topics).reduce((a, b) => topics[a] > topics[b] ? a : b, '');
+            
+            $('#messageStats').html(`
+                <i class="fas fa-chart-pie me-2"></i>
+                ${totalMessages} پیام | موضوع غالب: ${topTopic}
+            `);
+        }
+        
+        function enableChatInterface() {
+            $('#chatInput').prop('disabled', false).attr('placeholder', 'سوال خود را درباره پیام‌های تحلیل شده بپرسید...');
+            $('#sendMessage').prop('disabled', false);
+            $('.chat-messages .small').html('<i class="fas fa-check-circle me-1"></i>چت فعال است - سوال خود را بپرسید');
+        }
+        
+        function clearChat() {
+            $('#chatMessages').html(`
+                <div class="welcome-message text-center p-4">
+                    <div class="ai-avatar mb-3">
+                        <i class="fas fa-robot fa-3x text-primary"></i>
+                    </div>
+                    <h6 class="text-dark">چت پاک شد</h6>
+                    <p class="text-muted small mb-0">
+                        آماده پاسخگویی به سوالات جدید شما هستم
+                    </p>
+                </div>
+            `);
+        }
+        
+        function updateUIState() {
+            const selectedCount = $('.channel-checkbox:checked').length;
+            const btn = $('#getMessages');
+            
+            if (selectedCount > 0) {
+                btn.prop('disabled', false).find('.btn-text').html(`
+                    <i class="fas fa-download me-2"></i>
+                    دریافت و تحلیل از ${selectedCount} کانال
+                `);
+            } else {
+                btn.prop('disabled', true).find('.btn-text').html(`
+                    <i class="fas fa-download me-2"></i>
+                    دریافت و تحلیل پیام‌ها
+                `);
+            }
+        }
+        
+        function scrollToBottom(selector) {
+            const element = $(selector)[0];
+            element.scrollTop = element.scrollHeight;
+        }
+        
+        // SignalR Event Handlers
         connection.on("ReceiveMessage", function(sender, content, timestamp, isUser) {
             addChatMessage(sender, content, isUser);
         });
         
         connection.on("Connected", function(message) {
-            addChatMessage('System', message, false);
+            addSystemMessage(message);
         });
         
         connection.on("Error", function(message) {
-            addChatMessage('System', message, false);
+            addSystemMessage(message, 'error');
         });
     </script>
+
+    <!-- AOS Animation Library -->
+    <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
+    <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
+    <script>
+        AOS.init({
+            duration: 600,
+            once: true
+        });
+    </script>
+
+    <style>
+        .channel-item {
+            transition: all 0.3s ease;
+            border-radius: 12px;
+            margin-bottom: 0.5rem;
+        }
+        
+        .channel-item:hover {
+            background: rgba(102, 126, 234, 0.1);
+        }
+        
+        .channel-avatar {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.1), rgba(118, 75, 162, 0.1));
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .channel-title {
+            font-size: 0.95rem;
+            color: #2d3748;
+        }
+        
+        .channel-username {
+            font-size: 0.8rem;
+            color: #718096;
+        }
+        
+        .channel-members {
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+        
+        .ai-avatar {
+            width: 60px;
+            height: 60px;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto;
+            color: white;
+        }
+        
+        .analysis-item {
+            background: rgba(248, 250, 252, 0.8);
+            padding: 1rem;
+            border-radius: 10px;
+            border-left: 4px solid #667eea;
+        }
+        
+        .analysis-item strong {
+            color: #4a5568;
+        }
+        
+        .analysis-item p {
+            margin-bottom: 0;
+            color: #2d3748;
+            line-height: 1.6;
+        }
+        
+        .message-content {
+            background: rgba(255, 255, 255, 0.8);
+            padding: 1rem;
+            border-radius: 10px;
+            border-left: 4px solid #48bb78;
+        }
+        
+        .message-content strong {
+            color: #38a169;
+        }
+        
+        .no-channels, .analysis-placeholder {
+            opacity: 0.7;
+        }
+        
+        .welcome-message {
+            opacity: 0.8;
+        }
+        
+        .chat-message.system .chat-bubble {
+            background: rgba(102, 126, 234, 0.1);
+            color: #4a5568;
+            max-width: 80%;
+            margin: 0 auto;
+        }
+        
+        /* Responsive adjustments */
+        @media (max-width: 768px) {
+            .channel-avatar {
+                width: 35px;
+                height: 35px;
+            }
+            
+            .channel-title {
+                font-size: 0.9rem;
+            }
+            
+            .analysis-item, .message-content {
+                padding: 0.75rem;
+            }
+        }
+    </style>
 }

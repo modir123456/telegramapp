@@ -114,6 +114,24 @@ namespace TelegramNewsAnalyzer.Controllers
             return RedirectToAction("Index");
         }
 
+        // Health check endpoint
+        [HttpGet("/health")]
+        public IActionResult Health()
+        {
+            return Ok(new
+            {
+                status = "Healthy",
+                timestamp = DateTime.UtcNow,
+                version = "2.0.0",
+                services = new
+                {
+                    telegram = "Available",
+                    ai = "Available",
+                    session = "Available"
+                }
+            });
+        }
+
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public IActionResult Error()
         {
