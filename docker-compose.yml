@@ -1,0 +1,62 @@
+version: '3.8'
+
+services:
+  # تحلیلگر اخبار تلگرام
+  telegram-analyzer:
+    build: .
+    ports:
+      - "5000:8080"
+      - "5001:8081"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ASPNETCORE_URLS=http://+:8080;https://+:8081
+      - Ollama__Url=http://ollama:11434
+    volumes:
+      - ./sessions:/app/sessions
+      - ./logs:/app/logs
+      - ./appsettings.json:/app/appsettings.json
+    depends_on:
+      - ollama
+    restart: unless-stopped
+    networks:
+      - telegram-net
+
+  # سرویس Ollama برای AI محلی
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    environment:
+      - OLLAMA_HOST=0.0.0.0
+    restart: unless-stopped
+    networks:
+      - telegram-net
+    # GPU support (uncomment if you have NVIDIA GPU)
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu]
+
+  # Redis برای Cache (اختیاری)
+  redis:
+    image: redis:alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+    networks:
+      - telegram-net
+
+volumes:
+  ollama_data:
+  redis_data:
+
+networks:
+  telegram-net:
+    driver: bridge

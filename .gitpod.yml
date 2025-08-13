@@ -1,0 +1,48 @@
+image: gitpod/workspace-dotnet
+
+tasks:
+  - name: Setup
+    init: |
+      echo "🚀 راه‌اندازی پروژه در Gitpod..."
+      
+      # Install Ollama
+      curl -fsSL https://ollama.ai/install.sh | sh
+      
+      # Restore packages
+      dotnet restore
+      
+      # Create directories
+      mkdir -p sessions logs
+      
+      # Build project
+      dotnet build
+      
+      echo "✅ راه‌اندازی کامل شد!"
+    command: |
+      # Start Ollama
+      ollama serve &
+      sleep 5
+      
+      # Pull lightweight model
+      ollama pull llama3.2:1b &
+      
+      echo "🚀 آماده اجرا: dotnet run"
+      echo "📝 یادآوری: appsettings.json را ویرایش کنید"
+
+ports:
+  - port: 5000
+    onOpen: open-browser
+    description: "HTTP Server"
+  - port: 5001
+    onOpen: ignore
+    description: "HTTPS Server"
+  - port: 11434
+    onOpen: ignore
+    description: "Ollama API"
+
+vscode:
+  extensions:
+    - ms-dotnettools.csharp
+    - ms-dotnettools.dotnet-interactive-vscode
+    - bradlc.vscode-tailwindcss
+    - formulahendry.auto-rename-tag

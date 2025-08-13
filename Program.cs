@@ -7,9 +7,12 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllersWithViews();
 builder.Services.AddSignalR();
 
+// Add HTTP client factory for AI services
+builder.Services.AddHttpClient();
+
 // Add Telegram service
 builder.Services.AddSingleton<ITelegramService, TelegramService>();
-builder.Services.AddSingleton<IAIAnalysisService, AIAnalysisService>();
+builder.Services.AddScoped<IAIAnalysisService, AIAnalysisService>();
 
 // Add session support
 builder.Services.AddDistributedMemoryCache();
