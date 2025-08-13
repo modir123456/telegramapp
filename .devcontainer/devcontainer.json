@@ -1,0 +1,53 @@
+{
+    "name": "تحلیلگر اخبار تلگرام - Telegram News Analyzer",
+    "image": "mcr.microsoft.com/devcontainers/dotnet:8.0",
+    
+    "features": {
+        "ghcr.io/devcontainers/features/docker-in-docker:2": {},
+        "ghcr.io/devcontainers/features/node:1": {
+            "version": "18"
+        }
+    },
+
+    "containerEnv": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "DOTNET_CLI_TELEMETRY_OPTOUT": "1"
+    },
+
+    "forwardPorts": [5000, 5001, 11434],
+    "portsAttributes": {
+        "5000": {
+            "label": "HTTP",
+            "onAutoForward": "openBrowser"
+        },
+        "5001": {
+            "label": "HTTPS",
+            "onAutoForward": "openBrowser"
+        },
+        "11434": {
+            "label": "Ollama API"
+        }
+    },
+
+    "postCreateCommand": "bash .devcontainer/setup.sh",
+
+    "customizations": {
+        "vscode": {
+            "extensions": [
+                "ms-dotnettools.csharp",
+                "ms-dotnettools.dotnet-interactive-vscode",
+                "bradlc.vscode-tailwindcss",
+                "formulahendry.auto-rename-tag",
+                "esbenp.prettier-vscode",
+                "ms-vscode.vscode-json"
+            ],
+            "settings": {
+                "dotnet.completion.showCompletionItemsFromUnimportedNamespaces": true,
+                "editor.formatOnSave": true,
+                "editor.defaultFormatter": "esbenp.prettier-vscode"
+            }
+        }
+    },
+
+    "remoteUser": "vscode"
+}

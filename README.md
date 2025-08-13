@@ -1,6 +1,117 @@
 # تحلیلگر اخبار تلگرام 🚀
 
+[![Deploy to Railway](https://railway.app/button.svg)](https://railway.app/template/YOUR_TEMPLATE_ID)
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=YOUR_GITHUB_REPO)
+[![Open in Gitpod](https://gitpod.io/button/open-in-gitpod.svg)](https://gitpod.io/#YOUR_GITHUB_REPO_URL)
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/YOUR_USERNAME/YOUR_REPO_NAME)
+
+![GitHub](https://img.shields.io/github/license/YOUR_USERNAME/YOUR_REPO_NAME)
+![GitHub last commit](https://img.shields.io/github/last-commit/YOUR_USERNAME/YOUR_REPO_NAME)
+![GitHub issues](https://img.shields.io/github/issues/YOUR_USERNAME/YOUR_REPO_NAME)
+![GitHub stars](https://img.shields.io/github/stars/YOUR_USERNAME/YOUR_REPO_NAME)
+![.NET](https://img.shields.io/badge/.NET-8.0-512BD4)
+![Docker](https://img.shields.io/badge/Docker-Ready-2496ED)
+
 یک نرم‌افزار پیشرفته برای تحلیل اخبار تلگرام با استفاده از هوش مصنوعی قدرتمند
+
+## 🌟 تست سریع بدون نصب محلی
+
+### 🚀 GitHub Codespaces (پیشنهاد اول - رایگان)
+
+**راحت‌ترین روش:** مستقیماً در مرورگر اجرا کنید!
+
+[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/YOUR_USERNAME/YOUR_REPO_NAME)
+
+1. روی دکمه بالا کلیک کنید
+2. صبر کنید تا محیط آماده شود (۲-۳ دقیقه)
+3. فایل `appsettings.json` را ویرایش کنید:
+   ```bash
+   code appsettings.json
+   ```
+4. API کلیدهای تلگرام را وارد کنید
+5. در ترمینال اجرا کنید:
+   ```bash
+   dotnet run
+   ```
+
+**✅ مزایا:**
+- رایگان (۶۰ ساعت در ماه)
+- VS Code کامل در مرورگر
+- .NET و Ollama از قبل نصب
+- اشتراک‌گذاری آسان
+
+### 🌍 Gitpod (گزینه دوم - رایگان)
+
+[![Open in Gitpod](https://gitpod.io/button/open-in-gitpod.svg)](https://gitpod.io/#YOUR_GITHUB_REPO_URL)
+
+1. روی دکمه بالا کلیک کنید
+2. با GitHub وارد شوید
+3. صبر کنید تا workspace آماده شود
+4. فایل `appsettings.json` را ویرایش کنید
+5. اجرا کنید: `dotnet run`
+
+**✅ مزایا:**
+- رایگان (۵۰ ساعت در ماه)
+- راه‌اندازی خودکار
+- محیط کامل Linux
+
+### ☁️ Deploy دائمی در Cloud
+
+#### Railway (یک کلیک Deploy)
+
+[![Deploy on Railway](https://railway.app/button.svg)](https://railway.app/template/YOUR_TEMPLATE_ID)
+
+#### Render (رایگان)
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=YOUR_GITHUB_REPO)
+
+#### Heroku
+
+[![Deploy to Heroku](https://www.herokucdn.com/deploy/button.svg)](https://heroku.com/deploy?template=YOUR_GITHUB_REPO)
+
+### 🔧 Deploy دستی در Render
+
+1. به [Render.com](https://render.com) بروید
+2. **New** → **Web Service**
+3. GitHub repo را connect کنید
+4. تنظیمات:
+   - **Build Command:** `dotnet publish -c Release -o out`
+   - **Start Command:** `dotnet out/TelegramNewsAnalyzer.dll`
+   - **Environment:** Production
+5. Environment Variables اضافه کنید:
+   ```
+   TELEGRAM__APIID=YOUR_API_ID
+   TELEGRAM__APIHASH=YOUR_API_HASH
+   ASPNETCORE_ENVIRONMENT=Production
+   ```
+
+### 📱 Deploy در Heroku
+
+```bash
+# نصب Heroku CLI
+npm install -g heroku
+
+# Clone repo
+git clone YOUR_REPO_URL
+cd telegram-news-analyzer
+
+# ورود به Heroku
+heroku login
+
+# ایجاد اپ
+heroku create your-app-name
+
+# تنظیم buildpack
+heroku buildpacks:set https://github.com/jincod/dotnetcore-buildpack
+
+# تنظیم متغیرها
+heroku config:set TELEGRAM__APIID=your_api_id
+heroku config:set TELEGRAM__APIHASH=your_api_hash
+heroku config:set ASPNETCORE_ENVIRONMENT=Production
+
+# Deploy
+git push heroku main
+```
 
 ## ✨ ویژگی‌های جدید
 
@@ -24,13 +135,12 @@
 
 ## 🛠️ پیش‌نیازها
 
-- .NET 8.0 SDK
-- Visual Studio 2022 یا VS Code
+- .NET 8.0 SDK (فقط برای نصب محلی)
 - حساب کاربری در [my.telegram.org](https://my.telegram.org)
 - (اختیاری) OpenAI API Key برای استفاده از مدل‌های GPT
 - (اختیاری) Ollama برای مدل‌های محلی
 
-## 🚀 نصب و راه‌اندازی
+## 🚀 نصب محلی
 
 ### 1. دریافت API Credentials
 
@@ -138,6 +248,10 @@ TelegramNewsAnalyzer/
 │   ├── css/
 │   ├── js/
 │   └── lib/
+├── .devcontainer/       # GitHub Codespaces config
+├── .gitpod.yml          # Gitpod config
+├── railway.json         # Railway deployment
+├── Dockerfile           # Docker config
 └── Program.cs           # نقطه شروع برنامه
 ```
 
@@ -160,6 +274,12 @@ TelegramNewsAnalyzer/
 - **OpenAI GPT-4o-mini** - مدل زبانی پیشرفته
 - **Ollama** - پلتفرم مدل‌های محلی
 - **ML.NET** - یادگیری ماشین محلی
+
+### Cloud & DevOps
+- **GitHub Codespaces** - محیط توسعه ابری
+- **Gitpod** - محیط توسعه آنلاین
+- **Railway** - پلتفرم deployment
+- **Docker** - کانتینرسازی
 
 ## ⚙️ تنظیمات پیشرفته
 
@@ -267,7 +387,7 @@ TelegramNewsAnalyzer/
 ## 📊 آمار پروژه
 
 - **خطوط کد:** 5000+
-- **فایل‌ها:** 25+
+- **فایل‌ها:** 35+
 - **زبان اصلی:** C# / .NET 8
 - **پشتیبانی از زبان:** فارسی، انگلیسی
 
